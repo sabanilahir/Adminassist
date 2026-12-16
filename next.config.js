@@ -1,5 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  allowedDevOrigins: ['10.17.8.35'],
   experimental: {
     agentUpgrade: 'security',
     serverActions: {
