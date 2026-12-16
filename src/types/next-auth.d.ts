@@ -26,5 +26,7 @@ declare module "next-auth/jwt" {
     id: string;
     role: Role;
     userType: UserType;
+    lastActiveAt?: number;
+    sessionStartedAt?: number;
   }
 }

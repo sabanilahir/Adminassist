@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { searchOffice365Users, AzureDirectoryUser } from "@/lib/azure-graph";
+import { searchOffice365Users, getAzureOAuthConfig, AzureDirectoryUser } from "@/lib/azure-graph";
 
 export async function GET(req: Request) {
   try {
@@ -13,8 +13,11 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const query = searchParams.get("q") || "";
 
+    const azureConfig = await getAzureOAuthConfig();
+    const ssoEnabled = Boolean(azureConfig?.isEnabled);
+
     if (!query || query.trim().length < 2) {
-      return NextResponse.json({ users: [] });
+      return NextResponse.json({ users: [], ssoEnabled });
     }
 
     let directoryUsers: AzureDirectoryUser[] = [];
@@ -22,13 +25,13 @@ export async function GET(req: Request) {
       directoryUsers = await searchOffice365Users(query, 8);
     } catch (err: any) {
       return NextResponse.json(
-        { error: err.message || "Gagal menghubungi Microsoft Graph API" },
+        { error: err.message || "Gagal menghubungi Microsoft Graph API", ssoEnabled },
         { status: 400 }
       );
     }
 
     if (directoryUsers.length === 0) {
-      return NextResponse.json({ users: [] });
+      return NextResponse.json({ users: [], ssoEnabled });
     }
 
     // Periksa apakah user-user ini sudah terdaftar di database aplikasi ASSIST
@@ -56,7 +59,7 @@ export async function GET(req: Request) {
       isAlreadyAdded: existingEmailSet.has(u.email.toLowerCase()),
     }));
 
-    return NextResponse.json({ users: enrichedUsers });
+    return NextResponse.json({ users: enrichedUsers, ssoEnabled });
   } catch (error: any) {
     console.error("Error in /api/azure/users:", error);
     return NextResponse.json(

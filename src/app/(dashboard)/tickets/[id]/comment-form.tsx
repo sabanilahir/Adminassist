@@ -10,9 +10,10 @@ import { Loader2 } from "lucide-react";
 interface CommentFormProps {
   ticketId: string;
   isAgent: boolean;
+  onCommentAdded?: () => void;
 }
 
-export function CommentForm({ ticketId, isAgent }: CommentFormProps) {
+export function CommentForm({ ticketId, isAgent, onCommentAdded }: CommentFormProps) {
   const [content, setContent] = useState("");
   const [isInternal, setIsInternal] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -46,6 +47,7 @@ export function CommentForm({ ticketId, isAgent }: CommentFormProps) {
       } else {
         setContent("");
         setIsInternal(false);
+        onCommentAdded?.();
         router.refresh();
       }
     } catch (err) {

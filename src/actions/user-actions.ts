@@ -74,7 +74,7 @@ export async function createUser(formData: FormData) {
   const userType = ((formData.get("userType") as string) || "INTERNAL") as UserType;
 
   if (!name || !email) return { error: "Nama dan email wajib diisi" };
-  if (!["USER", "PIC", "PROJECT_MANAGER", "ADMIN"].includes(role)) {
+  if (!["USER", "PIC", "PROJECT_MANAGER", "ADMIN", "ADMIN_TICKET"].includes(role)) {
     return { error: "Role tidak valid" };
   }
   if (!["INTERNAL", "MICROSOFT_365"].includes(userType)) {

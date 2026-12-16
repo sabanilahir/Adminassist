@@ -5,9 +5,17 @@ import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id";
 import { prisma } from "@/lib/prisma";
 import { compare } from "bcrypt-ts";
 import { getAzureOAuthConfig } from "@/lib/azure-graph";
+import { getSecuritySettings } from "@/lib/security-settings";
 
 export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
-  const azureConfig = await getAzureOAuthConfig();
+  const [azureConfig, securitySettings] = await Promise.all([
+    getAzureOAuthConfig(),
+    getSecuritySettings(),
+  ]);
+
+  const idleLimitMs = securitySettings.sessionIdleTimeoutMinutes * 60 * 1000;
+  const maxSessionSeconds = securitySettings.sessionMaxHours * 60 * 60;
+  const maxLimitMs = maxSessionSeconds * 1000;
 
   const microsoftProvider = MicrosoftEntraID({
     clientId: azureConfig?.clientId || process.env.AUTH_MICROSOFT_ENTRA_ID_ID || "placeholder",
@@ -21,7 +29,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
 
   return {
     adapter: PrismaAdapter(prisma),
-    session: { strategy: "jwt" },
+    session: {
+      strategy: "jwt",
+      maxAge: maxSessionSeconds,
+      updateAge: 60,
+    },
     pages: { signIn: "/login" },
     providers: [
       Credentials({
@@ -136,29 +148,71 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
         }
         return true;
       },
-      async jwt({ token, user }) {
+      async jwt({ token, user, trigger }) {
+        const now = Date.now();
+
         if (user) {
           const email = user.email || token.email;
-          if (email) {
-            const dbUser = await prisma.user.findFirst({
-              where: {
-                email: {
-                  equals: email,
-                  mode: "insensitive",
-                },
+          if (!email) return null as any;
+
+          const dbUser = await prisma.user.findFirst({
+            where: {
+              email: {
+                equals: email,
+                mode: "insensitive",
               },
-              select: { id: true, role: true, userType: true },
-            });
-            if (dbUser) {
-              token.id = dbUser.id;
-              token.role = dbUser.role;
-              token.userType = dbUser.userType;
-            }
-          }
+            },
+            select: { id: true, name: true, email: true, role: true, userType: true },
+          });
+          if (!dbUser) return null as any;
+
+          token.id = dbUser.id;
+          token.name = dbUser.name;
+          token.email = dbUser.email;
+          token.role = dbUser.role;
+          token.userType = dbUser.userType;
+          token.lastActiveAt = now;
+          token.sessionStartedAt = now;
+          return token;
         }
+
+        // Invalidate legacy tokens without activity timestamps or expired idle/max session windows
+        if (
+          !token.id ||
+          typeof token.lastActiveAt !== "number" ||
+          typeof token.sessionStartedAt !== "number"
+        ) {
+          return null as any;
+        }
+
+        if (now - token.lastActiveAt > idleLimitMs || now - token.sessionStartedAt > maxLimitMs) {
+          return null as any;
+        }
+
+        // Re-verify user still exists and synchronize current role/type
+        const dbUser = await prisma.user.findUnique({
+          where: { id: token.id as string },
+          select: { id: true, name: true, email: true, role: true, userType: true },
+        });
+        if (!dbUser) {
+          return null as any;
+        }
+
+        token.role = dbUser.role;
+        token.userType = dbUser.userType;
+        token.name = dbUser.name;
+        token.email = dbUser.email;
+
+        if (trigger === "update") {
+          token.lastActiveAt = now;
+        }
+
         return token;
       },
       async session({ session, token }) {
+        if (!token?.id) {
+          return null as any;
+        }
         if (session.user) {
           (session.user as any).id = token.id as string;
           (session.user as any).role = token.role;

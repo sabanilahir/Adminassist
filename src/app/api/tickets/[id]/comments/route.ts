@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { canAccessTicket } from "@/lib/auth-guards";
 
 export async function POST(
   request: Request,
@@ -13,6 +14,11 @@ export async function POST(
     }
 
     const { id } = await params;
+    const allowed = await canAccessTicket(session.user, id);
+    if (!allowed) {
+      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    }
+
     const { content, isInternal } = await request.json();
 
     if (!content || content.trim().length === 0) {
@@ -58,13 +64,24 @@ export async function POST(
       },
     });
 
-    // Update ticket status to REPLIED if agent/admin replies
-    if (session.user.role !== "USER") {
+    // Update ticket status to REPLIED only on public staff reply when awaiting action
+    if (!isInternal && session.user.role !== "USER" && ["NEW", "OPEN", "WAITING_REPLY"].includes(ticket.status)) {
       await prisma.ticket.update({
         where: { id },
         data: { status: "REPLIED" },
       });
     }
+
+    await prisma.ticketActivity.create({
+      data: {
+        ticketId: id,
+        userId: session.user.id,
+        action: isInternal ? "INTERNAL_NOTE_ADDED" : "COMMENT_ADDED",
+        note: isInternal
+          ? `Catatan internal ditambahkan oleh ${session.user.name}`
+          : `Balasan publik ditambahkan oleh ${session.user.name}`,
+      },
+    });
 
     return NextResponse.json({ success: true, comment }, { status: 201 });
   } catch (error) {

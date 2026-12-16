@@ -62,6 +62,8 @@ function getBreadcrumbs(pathname: string) {
         crumbs.push({ label: "Notifications" });
       } else if (pathname.includes("/sla")) {
         crumbs.push({ label: "SLA" });
+      } else if (pathname.includes("/security")) {
+        crumbs.push({ label: "Security & Session" });
       }
     }
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
@@ -88,9 +88,10 @@ const getPriorityBadge = (priority: string) => {
 
 interface TicketsTableProps {
   tickets: TicketData[];
+  initialSearch?: string;
 }
 
-export function TicketsTable({ tickets }: TicketsTableProps) {
+export function TicketsTable({ tickets, initialSearch = "" }: TicketsTableProps) {
   const { data: session } = useSession();
   const userRole = session?.user?.role?.trim().toUpperCase();
   const isPriorityHidden = userRole === "ADMIN_TICKET" || userRole === "USER";
@@ -98,7 +99,11 @@ export function TicketsTable({ tickets }: TicketsTableProps) {
   const [sorting, setSorting] = useState<SortingState>([
     { id: "updatedAt", desc: true }
   ]);
-  const [globalFilter, setGlobalFilter] = useState("");
+  const [globalFilter, setGlobalFilter] = useState(initialSearch);
+
+  useEffect(() => {
+    setGlobalFilter(initialSearch);
+  }, [initialSearch]);
   const [ticketIdFilter, setTicketIdFilter] = useState("");
   const [customerFilter, setCustomerFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");

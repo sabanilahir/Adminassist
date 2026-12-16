@@ -21,6 +21,7 @@ import {
   Clock,
   Cloud,
   ImageIcon,
+  ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -55,7 +56,7 @@ export function Sidebar({ branding }: SidebarProps) {
 
   const menuItems = [
     { href: "/", label: "Dashboard", icon: LayoutDashboard, roles: ["USER", "PIC", "PROJECT_MANAGER", "ADMIN", "ADMIN_TICKET"] },
-    { href: "/tickets", label: "Tickets", icon: Ticket, roles: ["ADMIN", "ADMIN_TICKET"] },
+    { href: "/tickets", label: "Tickets", icon: Ticket, roles: ["ADMIN", "ADMIN_TICKET", "PROJECT_MANAGER", "PIC"] },
     { href: "/sla", label: "SLA Policy", icon: Clock, roles: ["USER", "PIC", "PROJECT_MANAGER", "ADMIN", "ADMIN_TICKET"] },
     { href: "/inbox", label: "Inbox", icon: Inbox, roles: ["PIC", "PROJECT_MANAGER"] },
     { href: "/reports", label: "Reports", icon: FileText, roles: ["ADMIN", "PROJECT_MANAGER"] },
@@ -70,6 +71,7 @@ export function Sidebar({ branding }: SidebarProps) {
     { href: "/admin/settings/branding", label: "Branding", icon: ImageIcon, roles: ["ADMIN"], exact: true },
     { href: "/admin/settings/azure", label: "Azure 365", icon: Cloud, roles: ["ADMIN"], exact: true },
     { href: "/admin/settings/notifications", label: "Notifications", icon: Bell, roles: ["ADMIN"], exact: false },
+    { href: "/admin/settings/security", label: "Security", icon: ShieldCheck, roles: ["ADMIN"], exact: true },
   ];
 
   // Filter menu berdasarkan role

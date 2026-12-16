@@ -337,6 +337,11 @@ export default function AzureSettingsPage() {
                       <p className="text-slate-700 text-[11px] leading-relaxed">
                         {testResult.success ? testResult.message : testResult.error}
                       </p>
+                      {testResult.success && !config.isEnabled && (
+                        <p className="text-amber-700 text-[11px] font-medium pt-1">
+                          Catatan: Switch &ldquo;Aktifkan Login Microsoft 365&rdquo; di atas masih nonaktif. Aktifkan dan klik &ldquo;Simpan Konfigurasi&rdquo; agar pengguna dapat login SSO.
+                        </p>
+                      )}
                     </div>
                   </div>
                 )}

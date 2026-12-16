@@ -22,6 +22,7 @@ export default async function AdminUsersPage() {
   const getRoleBadge = (role: string) => {
     const variants: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
       ADMIN: "destructive",
+      ADMIN_TICKET: "default",
       PROJECT_MANAGER: "default",
       PIC: "secondary",
       USER: "outline",
@@ -32,6 +33,7 @@ export default async function AdminUsersPage() {
   const getRoleLabel = (role: string) => {
     const labels: Record<string, string> = {
       ADMIN: "Admin",
+      ADMIN_TICKET: "Admin Tiket",
       PROJECT_MANAGER: "Project Manager",
       PIC: "PIC",
       USER: "User",

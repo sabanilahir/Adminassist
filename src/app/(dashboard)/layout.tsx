@@ -3,6 +3,8 @@ import { auth } from "@/lib/auth";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Header } from "@/components/header";
 import { getAppBranding } from "@/lib/branding";
+import { getSecuritySettings } from "@/lib/security-settings";
+import { SessionGuard } from "@/components/session-guard";
 
 export default async function DashboardLayout({
   children,
@@ -15,10 +17,17 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  const branding = await getAppBranding();
+  const [branding, security] = await Promise.all([
+    getAppBranding(),
+    getSecuritySettings(),
+  ]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">
+      <SessionGuard
+        idleTimeoutMinutes={security.sessionIdleTimeoutMinutes}
+        warningMinutes={security.sessionWarningMinutes}
+      />
       <Sidebar branding={branding} />
       <main className="flex-1 overflow-y-auto bg-background">
         <Header user={session.user} />

@@ -159,6 +159,34 @@ export default async function AdminSettingsPage() {
             </CardContent>
           </Card>
         </Link>
+
+        {/* Security & Session Card */}
+        <Link href="/admin/settings/security" className="group">
+          <Card className="h-full border-slate-200/80 group-hover:border-slate-400 group-hover:shadow-sm transition-all duration-200 cursor-pointer">
+            <CardHeader className="pb-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-slate-700" />
+                  <CardTitle className="text-base font-semibold text-slate-900">
+                    Security &amp; Session
+                  </CardTitle>
+                </div>
+                <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-slate-700 transition-colors" />
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <CardDescription className="text-xs text-slate-600 leading-relaxed">
+                Atur idle timeout sesi (default 30 menit), peringatan sebelum logout, dan masa berlaku maksimal sesi.
+              </CardDescription>
+              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                <span className="text-slate-500 text-[11px]">Idle Timeout:</span>
+                <span className="text-slate-700 font-mono text-[11px] font-medium">
+                  {appSetting?.sessionIdleTimeoutMinutes ?? 30} Menit
+                </span>
+              </div>
+            </CardContent>
+          </Card>
+        </Link>
       </div>
 
       {/* Security Info Card */}

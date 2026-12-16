@@ -1,41 +1,39 @@
 "use server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { buildTicketScopeWhere } from "@/lib/auth-guards";
 
 export async function getTickets(filters?: any) {
   const session = await auth();
   if (!session) throw new Error("Unauthorized");
 
-  const where: any = {};
-  const role = session.user.role;
-
-  if (role === "USER") {
-    where.userId = session.user.id;
-  } else if (role === "PIC") {
-    where.contract = { pics: { some: { id: session.user.id } } };
-    where.assignedToId = session.user.id;
-    // Pengecualian agar tiket REJECTED / NOT_APPLICABLE / CLOSED hilang dari Inbox PIC
-    where.status = { notIn: ["REJECTED", "NOT_APPLICABLE", "CLOSED"] };
-  } else if (role === "PROJECT_MANAGER") {
-    where.contract = { projectManagerId: session.user.id };
-    // Pengecualian agar tiket REJECTED / NOT_APPLICABLE / CLOSED hilang dari Inbox PM
-    where.status = { notIn: ["REJECTED", "NOT_APPLICABLE", "CLOSED"] };
+  const scopeWhere = buildTicketScopeWhere(session.user);
+  const andConditions: any[] = [];
+  if (Object.keys(scopeWhere).length > 0) {
+    andConditions.push(scopeWhere);
   }
 
   // Filter manual dari UI
   if (filters?.status) {
-    where.status = filters.status;
+    andConditions.push({ status: filters.status });
   }
 
-  if (filters?.priority) where.priority = filters.priority;
-  if (filters?.search) {
-    where.OR = [
-      { title: { contains: filters.search, mode: "insensitive" } },
-      { trackingId: { contains: filters.search, mode: "insensitive" } },
-      { customer: { name: { contains: filters.search, mode: "insensitive" } } },
-      { customer: { company: { contains: filters.search, mode: "insensitive" } } },
-    ];
+  if (filters?.priority) {
+    andConditions.push({ priority: filters.priority });
   }
+
+  if (filters?.search) {
+    andConditions.push({
+      OR: [
+        { title: { contains: filters.search, mode: "insensitive" } },
+        { trackingId: { contains: filters.search, mode: "insensitive" } },
+        { customer: { name: { contains: filters.search, mode: "insensitive" } } },
+        { customer: { company: { contains: filters.search, mode: "insensitive" } } },
+      ],
+    });
+  }
+
+  const where = andConditions.length > 0 ? { AND: andConditions } : {};
 
   const take = filters?.limit ? Number(filters.limit) : undefined;
   const skip = filters?.offset ? Number(filters.offset) : undefined;

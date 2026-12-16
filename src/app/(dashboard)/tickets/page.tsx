@@ -5,9 +5,14 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Plus, Ticket } from "lucide-react";
 
-export default async function TicketsListPage() {
+export default async function TicketsListPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ search?: string }>;
+}) {
   // 1. Ambil data session dan tentukan role
-  const session = await auth();
+  const [session, resolvedSearchParams] = await Promise.all([auth(), searchParams]);
+  const initialSearch = resolvedSearchParams?.search || "";
   const userRole = session?.user?.role?.trim().toUpperCase();
   const isPM = userRole === "PROJECT_MANAGER";
   const canCreateTicket = userRole !== "PROJECT_MANAGER" && userRole !== "PIC";
@@ -62,7 +67,7 @@ export default async function TicketsListPage() {
           )}
         </div>
       ) : (
-        <TicketsTable tickets={tickets} />
+        <TicketsTable tickets={tickets} initialSearch={initialSearch} />
       )}
     </div>
   );

@@ -53,13 +53,14 @@ export function AddUserForm() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<"USER" | "PIC" | "PROJECT_MANAGER" | "ADMIN">("USER");
+  const [role, setRole] = useState<"USER" | "PIC" | "PROJECT_MANAGER" | "ADMIN" | "ADMIN_TICKET">("USER");
 
   // Microsoft 365 Autocomplete State
   const [searchQuery, setSearchQuery] = useState("");
   const [suggestions, setSuggestions] = useState<AzureUserSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [ssoEnabled, setSsoEnabled] = useState<boolean | null>(null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -81,8 +82,10 @@ export function AddUserForm() {
       setSearchQuery("");
       setSuggestions([]);
       setSearchError(null);
+      setSsoEnabled(null);
       setEmailStatus(null);
       setError(null);
+      setLoading(false);
     }
   }, [open]);
 
@@ -123,6 +126,7 @@ export function AddUserForm() {
           setSuggestions([]);
         } else {
           setSuggestions(data.users || []);
+          setSsoEnabled(typeof data.ssoEnabled === "boolean" ? data.ssoEnabled : null);
           setIsDropdownOpen(true);
         }
       } catch (err: any) {
@@ -213,6 +217,7 @@ export function AddUserForm() {
         return;
       }
 
+      setLoading(false);
       setOpen(false);
       router.refresh();
     } catch (err: any) {
@@ -294,8 +299,11 @@ export function AddUserForm() {
                   id="m365-search"
                   value={searchQuery}
                   onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setEmail(e.target.value);
+                    const val = e.target.value;
+                    setSearchQuery(val);
+                    if (val.includes("@")) {
+                      setEmail(val);
+                    }
                   }}
                   onFocus={() => {
                     if (suggestions.length > 0) setIsDropdownOpen(true);
@@ -354,6 +362,18 @@ export function AddUserForm() {
                   </div>
                 )}
               </div>
+
+              {ssoEnabled === false && !searchError && (
+                <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded p-2 flex items-center justify-between mt-1">
+                  <span>Direktori terhubung, tetapi Login SSO Microsoft 365 masih Nonaktif.</span>
+                  <Link
+                    href="/admin/settings/azure"
+                    className="underline font-medium inline-flex items-center gap-1 text-[11px] hover:text-amber-900 shrink-0 ml-2"
+                  >
+                    Aktifkan <ExternalLink className="h-3 w-3" />
+                  </Link>
+                </div>
+              )}
 
               {searchError && (
                 <div className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded p-2 flex items-center justify-between mt-1">
@@ -438,6 +458,7 @@ export function AddUserForm() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="USER">User (Pelapor Tiket)</SelectItem>
+                <SelectItem value="ADMIN_TICKET">Admin Tiket (Helpdesk)</SelectItem>
                 <SelectItem value="PIC">PIC (Teknisi / Penanggung Jawab)</SelectItem>
                 <SelectItem value="PROJECT_MANAGER">Project Manager</SelectItem>
                 <SelectItem value="ADMIN">Admin Sistem</SelectItem>

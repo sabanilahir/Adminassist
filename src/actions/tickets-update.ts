@@ -189,6 +189,15 @@ export async function markTicketNotApplicable(ticketId: string, reason: string) 
           userId: session.user.id,
         },
       }),
+      prisma.ticketActivity.create({
+        data: {
+          ticketId,
+          userId: session.user.id,
+          action: "MARKED_NOT_APPLICABLE",
+          toState: Status.NOT_APPLICABLE,
+          note: reason,
+        },
+      }),
     ]);
 
     // Kirim notifikasi email ke Customer beserta alasannya
@@ -233,6 +242,16 @@ export async function rejectTicket(
         status: Status.REJECTED,
         assignedTo: { disconnect: true },
         category: proposedCategoryId ? { connect: { id: proposedCategoryId } } : undefined,
+      },
+    });
+
+    await prisma.ticketActivity.create({
+      data: {
+        ticketId,
+        userId,
+        action: "TICKET_REJECTED",
+        toState: Status.REJECTED,
+        note: reason,
       },
     });
 
@@ -282,6 +301,17 @@ export async function resubmitTicket(
         content: `[RESUBMITTED BY ADMIN] Tiket telah diperbarui dan dikirim kembali. Status: ${newStatus}`,
         ticketId,
         userId: session.user.id,
+      },
+    });
+
+    await prisma.ticketActivity.create({
+      data: {
+        ticketId,
+        userId: session.user.id,
+        action: "TICKET_RESUBMITTED",
+        fromState: Status.REJECTED,
+        toState: newStatus,
+        note: `Tiket dikirim ulang oleh ${session.user.name} dengan status ${newStatus}`,
       },
     });
 

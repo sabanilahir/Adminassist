@@ -2,8 +2,9 @@ import { auth } from "@/lib/auth";
 import { getDashboardStats } from "@/actions/ticket-actions";
 import { prisma } from "@/lib/prisma";
 import { DownloadPdfButton } from "@/components/download-pdf-button";
+import { DownloadExcelButton } from "@/components/download-excel-button";
 import { redirect } from "next/navigation";
-import { FileText } from "lucide-react";
+import { FileText, FileSpreadsheet } from "lucide-react";
 import Link from "next/link";
 
 export default async function ReportsPage() {
@@ -22,7 +23,7 @@ export default async function ReportsPage() {
 
   // Batasi halaman ini hanya untuk PROJECT_MANAGER dan ADMIN
   if (role !== "PROJECT_MANAGER" && role !== "ADMIN") {
-    redirect("/dashboard");
+    redirect("/");
   }
 
   let stats: any = {
@@ -39,18 +40,22 @@ export default async function ReportsPage() {
     stats = await getDashboardStats();
 
     // Ambil kontrak sesuai role: PM hanya kontrak yang dia handle, Admin semua kontrak
-   allowedContracts = await prisma.contract.findMany({
-  where: role === "PROJECT_MANAGER" ? { projectManagerId: userId } : {},
-  select: {
-    id: true,
-    contractNumber: true,
-    contactName: true,
-    customer: { select: { id: true, name: true, company: true } },
-    pics: { select: { id: true, name: true } },
-    projectManager: { select: { id: true, name: true } }, // <-- Tambahkan baris ini
-  },
-  orderBy: { contractNumber: "asc" },
-});
+    allowedContracts = await prisma.contract.findMany({
+      where: role === "PROJECT_MANAGER" ? { projectManagerId: userId } : {},
+      select: {
+        id: true,
+        contractNumber: true,
+        contactName: true,
+        correctiveMandays: true,
+        usedCorrective: true,
+        preventiveMandays: true,
+        usedPreventive: true,
+        customer: { select: { id: true, name: true, company: true } },
+        pics: { select: { id: true, name: true } },
+        projectManager: { select: { id: true, name: true } },
+      },
+      orderBy: { contractNumber: "asc" },
+    });
   } catch (error) {
     console.error("Error loading reports:", error);
   }
@@ -105,6 +110,26 @@ export default async function ReportsPage() {
           </div>
           {/* Kirim daftar kontrak yang diizinkan ke komponen PDF button */}
           <DownloadPdfButton contracts={allowedContracts} />
+        </div>
+
+        <div className="bg-card rounded-lg border border-border p-6 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-3 bg-emerald-100 dark:bg-emerald-950/40 rounded-lg">
+                <FileSpreadsheet className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <div>
+                <h3 className="font-semibold text-lg">Excel Report</h3>
+                <p className="text-sm text-muted-foreground">
+                  Download ticket dataset &amp; mandays breakdown (.xlsx)
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground mb-4">
+              Mencakup ringkasan metrik, daftar tiket sesuai akses kontrak Anda, jenis &amp; durasi mandays, RCA, resolusi, dan status SLA.
+            </p>
+          </div>
+          <DownloadExcelButton contracts={allowedContracts} />
         </div>
       </div>
 

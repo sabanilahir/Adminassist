@@ -1,26 +1,53 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { exportTicketsToExcel } from "@/lib/excel-export";
+import { buildTicketScopeWhere } from "@/lib/auth-guards";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     const session = await auth();
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    if (session.user.role === "USER") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const { searchParams } = request.nextUrl;
+    const contractId = searchParams.get("contractId");
+    const month = searchParams.get("month"); // YYYY-MM
+
+    const scopeWhere = buildTicketScopeWhere(session.user);
+    const andConditions: any[] = [];
+    if (Object.keys(scopeWhere).length > 0) {
+      andConditions.push(scopeWhere);
+    }
+    if (contractId && contractId !== "all") {
+      andConditions.push({ contractId });
+    }
+    if (month && /^\d{4}-\d{2}$/.test(month)) {
+      const [y, m] = month.split("-").map(Number);
+      const start = new Date(Date.UTC(y, m - 1, 1));
+      const end = new Date(Date.UTC(y, m, 1));
+      andConditions.push({
+        OR: [
+          { resolvedAt: { gte: start, lt: end } },
+          { resolvedAt: null, createdAt: { gte: start, lt: end } },
+        ],
+      });
+    }
+
+    const where = andConditions.length > 0 ? { AND: andConditions } : {};
 
     const tickets = await prisma.ticket.findMany({
+      where,
       include: {
-        user: {
-          select: { name: true, email: true },
-        },
-        assignedTo: {
-          select: { name: true },
-        },
-        category: {
-          select: { name: true },
-        },
+        user: { select: { name: true, email: true } },
+        assignedTo: { select: { name: true } },
+        category: { select: { name: true } },
+        customer: { select: { name: true, company: true } },
+        contract: { select: { contractNumber: true } },
       },
       orderBy: { createdAt: "desc" },
     });
@@ -31,7 +58,7 @@ export async function GET() {
     }));
 
     const buffer = await exportTicketsToExcel(exportData);
-    const filename = `tickets-report-${new Date().toISOString().split("T")[0]}.xlsx`;
+    const filename = `tickets-report-${month || new Date().toISOString().split("T")[0]}.xlsx`;
 
     return new NextResponse(new Uint8Array(buffer), {
       headers: {
@@ -41,9 +68,6 @@ export async function GET() {
     });
   } catch (error) {
     console.error("Error exporting Excel:", error);
-    return NextResponse.json(
-      { error: "Failed to export Excel" },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Failed to export Excel" }, { status: 500 });
   }
 }

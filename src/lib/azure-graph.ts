@@ -22,16 +22,35 @@ export interface AzureDirectoryUser {
  */
 export async function getAzureOAuthConfig(): Promise<AzureOAuthConfig | null> {
   try {
-    const dbConfig = await prisma.oAuthConfig.findUnique({
-      where: { provider: "microsoft-entra-id" },
-    });
+    const [dbConfig, emailConfig] = await Promise.all([
+      prisma.oAuthConfig.findUnique({
+        where: { provider: "microsoft-entra-id" },
+      }),
+      prisma.emailConfig.findFirst({
+        select: {
+          provider: true,
+          graphTenantId: true,
+          graphClientId: true,
+          graphClientSecret: true,
+        },
+      }),
+    ]);
 
     const tenantId =
-      dbConfig?.tenantId || process.env.AUTH_MICROSOFT_ENTRA_ID_TENANT_ID || "";
+      dbConfig?.tenantId ||
+      process.env.AUTH_MICROSOFT_ENTRA_ID_TENANT_ID ||
+      emailConfig?.graphTenantId ||
+      "";
     const clientId =
-      dbConfig?.clientId || process.env.AUTH_MICROSOFT_ENTRA_ID_ID || "";
+      dbConfig?.clientId ||
+      process.env.AUTH_MICROSOFT_ENTRA_ID_ID ||
+      emailConfig?.graphClientId ||
+      "";
     const clientSecret =
-      dbConfig?.clientSecret || process.env.AUTH_MICROSOFT_ENTRA_ID_SECRET || "";
+      dbConfig?.clientSecret ||
+      process.env.AUTH_MICROSOFT_ENTRA_ID_SECRET ||
+      emailConfig?.graphClientSecret ||
+      "";
     const isEnabled = dbConfig?.isEnabled ?? (Boolean(clientId && clientSecret));
 
     if (!tenantId || !clientId || !clientSecret) {
@@ -185,9 +204,9 @@ export async function searchOffice365Users(
   }
 
   const config = await getAzureOAuthConfig();
-  if (!config || !config.isEnabled) {
+  if (!config) {
     throw new Error(
-      "Integrasi Microsoft 365 belum dikonfigurasi atau sedang dinonaktifkan."
+      "Kredensial Microsoft 365 (Tenant ID, Client ID, Client Secret) belum dikonfigurasi."
     );
   }
 

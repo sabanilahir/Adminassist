@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { notifyNewTicket } from "@/lib/ticket-notifications";
 import { calculateTicketDueDate } from "@/lib/sla-calculator";
+import { buildTicketScopeWhere } from "@/lib/auth-guards";
 import { Priority } from "@prisma/client";
 
 export async function POST(request: Request) {
@@ -103,7 +104,10 @@ export async function GET(request: Request) {
     const session = await auth();
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+    const scopeWhere = buildTicketScopeWhere(session.user);
+
     const tickets = await prisma.ticket.findMany({
+      where: scopeWhere,
       include: {
         customer: { select: { id: true, name: true, company: true } },
         category: { select: { id: true, name: true } },

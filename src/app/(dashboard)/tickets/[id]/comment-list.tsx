@@ -41,11 +41,13 @@ export function CommentList({
     );
   }
 
+  const STAFF_ROLES = new Set(["PIC", "PROJECT_MANAGER", "ADMIN", "ADMIN_TICKET", "AGENT"]);
+
   return (
     <div className="space-y-4">
       {visibleComments.map((comment) => {
         const isOwnComment = comment.user.id === currentUserId;
-        const isStaff = comment.user.role === "AGENT" || comment.user.role === "ADMIN";
+        const isStaff = STAFF_ROLES.has(comment.user.role);
 
         return (
           <div

@@ -32,9 +32,13 @@ import {
   XCircle,
   Paperclip,
   History,
+  RotateCcw,
 } from "lucide-react";
 import { NotApplicableButton } from "./not-applicable-button";
 import { rejectTicket } from "@/actions/ticket-actions";
+import { resubmitTicket } from "@/actions/tickets-update";
+import { CommentList } from "./comment-list";
+import { CommentForm } from "./comment-form";
 
 export default function TicketDetailPage({
   params,
@@ -60,6 +64,11 @@ export default function TicketDetailPage({
 
   // State untuk Popup Sukses Reject
   const [showSuccessModal, setShowSuccessModal] = useState(false);
+
+  // States untuk Resubmit Modal (Admin / Admin Ticket)
+  const [showResubmitModal, setShowResubmitModal] = useState(false);
+  const [resubmitCategoryId, setResubmitCategoryId] = useState("");
+  const [resubmitAssignedToId, setResubmitAssignedToId] = useState("unassigned");
 
   // Form States
   const [status, setStatus] = useState("");
@@ -168,6 +177,29 @@ export default function TicketDetailPage({
     } catch (error: any) {
       console.error("Gagal reject tiket", error);
       setErrorMessage(error.message || "Terjadi kesalahan pada sistem.");
+      setSaving(false);
+    }
+  }
+
+  async function executeResubmit() {
+    setSaving(true);
+    setErrorMessage("");
+    try {
+      const res = await resubmitTicket(
+        ticket.id,
+        resubmitCategoryId || ticket.categoryId || "",
+        resubmitAssignedToId
+      );
+      if (res.error) {
+        setErrorMessage(res.error);
+      } else {
+        setShowResubmitModal(false);
+        await fetchTicket();
+        router.refresh();
+      }
+    } catch (error: any) {
+      setErrorMessage(error.message || "Gagal mengirim ulang tiket.");
+    } finally {
       setSaving(false);
     }
   }
@@ -373,6 +405,77 @@ export default function TicketDetailPage({
         </div>
       )}
 
+      {/* 2b. Modal Resubmit Tiket (Admin / Admin Ticket) */}
+      {showResubmitModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="bg-background rounded-lg shadow-xl max-w-md w-full p-6 space-y-5 border">
+            <div>
+              <h3 className="text-lg font-bold flex items-center text-slate-900 dark:text-slate-100">
+                <RotateCcw className="h-5 w-5 mr-2" /> Resubmit Tiket Rejected
+              </h3>
+              <p className="text-sm text-muted-foreground mt-1">
+                Perbarui kategori atau penugasan PIC sebelum mengirim ulang tiket ke antrean aktif.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Kategori Tiket</Label>
+              <Select value={resubmitCategoryId} onValueChange={setResubmitCategoryId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Pilih Kategori" />
+                </SelectTrigger>
+                <SelectContent>
+                  {categories.map((cat: any) => (
+                    <SelectItem key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Assign PIC (Opsional)</Label>
+              <Select value={resubmitAssignedToId} onValueChange={setResubmitAssignedToId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Pilih PIC" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="unassigned">Unassigned (Pool Kontrak)</SelectItem>
+                  {ticket.contract?.pics?.map((pic: any) => (
+                    <SelectItem key={pic.id} value={pic.id}>
+                      {pic.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                onClick={() => setShowResubmitModal(false)}
+                disabled={saving}
+              >
+                Batal
+              </Button>
+              <Button
+                onClick={executeResubmit}
+                disabled={saving}
+                className="bg-slate-900 text-white hover:bg-slate-800"
+              >
+                {saving ? (
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                ) : (
+                  <RotateCcw className="h-4 w-4 mr-2" />
+                )}
+                Kirim Ulang Tiket
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header & Navigasi */}
       <div className="flex items-center justify-between mb-6">
         <Link
@@ -423,6 +526,22 @@ export default function TicketDetailPage({
                 disabled={saving}
               >
                 <XCircle className="h-4 w-4 mr-2" /> Reject
+              </Button>
+            )}
+
+          {(role === "ADMIN" || role === "ADMIN_TICKET") &&
+            ticket.status === "REJECTED" &&
+            !isEditing && (
+              <Button
+                onClick={() => {
+                  setResubmitCategoryId(ticket.categoryId || "");
+                  setResubmitAssignedToId("unassigned");
+                  setShowResubmitModal(true);
+                }}
+                size="sm"
+                className="bg-slate-900 text-white hover:bg-slate-800"
+              >
+                <RotateCcw className="h-4 w-4 mr-2" /> Resubmit Tiket
               </Button>
             )}
 
@@ -570,6 +689,9 @@ export default function TicketDetailPage({
                     <SelectItem value="NEW">New</SelectItem>
                     <SelectItem value="OPEN">Open</SelectItem>
                     <SelectItem value="IN_PROGRESS">In Progress</SelectItem>
+                    <SelectItem value="WAITING_REPLY">Waiting Reply</SelectItem>
+                    <SelectItem value="REPLIED">Replied</SelectItem>
+                    <SelectItem value="ON_HOLD">On Hold</SelectItem>
                     {role === "PROJECT_MANAGER" && (
                       <SelectItem value="NOT_APPLICABLE">
                         Not Applicable
@@ -901,8 +1023,8 @@ export default function TicketDetailPage({
                 <div key={act.id} className="relative text-xs space-y-0.5">
                   <div className="absolute -left-5 top-1 h-2 w-2 rounded-full bg-slate-800 border border-white" />
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-900">
-                      {act.action.replace("_", " ")}
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                      {act.action.replace(/_/g, " ")}
                       {act.user?.name && <span className="font-normal text-slate-500"> oleh {act.user.name}</span>}
                     </span>
                     <span className="text-[11px] text-slate-400 font-mono">
@@ -914,12 +1036,28 @@ export default function TicketDetailPage({
                       })}
                     </span>
                   </div>
-                  {act.note && <p className="text-slate-600">{act.note}</p>}
+                  {act.note && <p className="text-slate-600 dark:text-slate-400">{act.note}</p>}
                 </div>
               ))}
             </div>
           </div>
         )}
+      </div>
+
+      {/* Diskusi & Komentar Tiket */}
+      <div className="space-y-4">
+        <h3 className="font-semibold text-lg">Diskusi &amp; Catatan</h3>
+        <CommentList
+          comments={ticket.comments || []}
+          currentUserId={session?.user?.id || ""}
+          currentUserRole={role || "USER"}
+          isAgent={role !== "USER"}
+        />
+        <CommentForm
+          ticketId={ticket.id}
+          isAgent={role !== "USER"}
+          onCommentAdded={fetchTicket}
+        />
       </div>
     </div>
   );

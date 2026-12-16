@@ -16,6 +16,10 @@ async function handleAutoClose(request: Request) {
     const cronSecret = process.env.CRON_SECRET;
     const authHeader = request.headers.get("authorization");
 
+    if (process.env.NODE_ENV === "production" && !cronSecret) {
+      return NextResponse.json({ error: "CRON_SECRET is not configured" }, { status: 500 });
+    }
+
     // Jika CRON_SECRET dikonfigurasi, lakukan verifikasi keamanan
     if (cronSecret && authHeader !== `Bearer ${cronSecret}` && searchParams.get("key") !== cronSecret) {
       return NextResponse.json({ error: "Unauthorized cron execution" }, { status: 401 });

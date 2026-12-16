@@ -40,6 +40,18 @@ export function LoginForm({ branding }: LoginFormProps) {
   const searchParams = useSearchParams();
 
   useEffect(() => {
+    const reasonParam = searchParams.get("reason");
+    if (reasonParam === "idle_timeout") {
+      setError(
+        "Sesi Anda telah berakhir karena tidak ada aktivitas. Silakan login kembali."
+      );
+      return;
+    }
+    if (reasonParam === "session_expired") {
+      setError("Sesi login Anda telah kedaluwarsa. Silakan login kembali.");
+      return;
+    }
+
     const errorParam = searchParams.get("error");
     if (!errorParam) return;
 

@@ -8,7 +8,10 @@ import { FileText, Loader2, Search, X } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
+import { useToast } from "@/components/ui/use-toast";
+
 export function DownloadPdfButton({ contracts: propContracts = [] }: { contracts?: any[] }) {
+  const { toast } = useToast();
   const [loading, setLoading] = useState(false);
   const [contracts, setContracts] = useState<any[]>(propContracts);
   
@@ -50,7 +53,11 @@ export function DownloadPdfButton({ contracts: propContracts = [] }: { contracts
 
   async function handleDownload() {
     if (!selectedContractId) {
-      alert("Silakan cari dan pilih kontrak terlebih dahulu!");
+      toast({
+        variant: "destructive",
+        title: "Kontrak Belum Dipilih",
+        description: "Silakan cari dan pilih kontrak terlebih dahulu.",
+      });
       return;
     }
 
@@ -89,25 +96,44 @@ export function DownloadPdfButton({ contracts: propContracts = [] }: { contracts
 
       // --- Cek jika data row kosong ---
       if (reportTickets.length === 0) {
-        alert("Data tidak ditemukan");
+        toast({
+          title: "Data Tidak Ditemukan",
+          description: "Tidak ada tiket yang cocok dengan filter bulan, kontrak, dan status yang dipilih.",
+        });
         setLoading(false);
         return;
       }
 
-      // --- PERHITUNGAN AKURAT BERDASARKAN mandaysType & mandaysSpent ---
-      const totalMandaysSpent = reportTickets.reduce((acc: number, t: any) => {
+      // --- PERHITUNGAN AKURAT TERPISAH: CORRECTIVE vs PREVENTIVE ---
+      const calcMandays = (t: any) => {
         const val = Number(t.mandaysSpent || 0);
         const type = t.mandaysType || "MANDAYS";
+        return type === "HOURS" ? val / 8 : val;
+      };
 
-        const mandaysEquivalent = type === "HOURS" ? val / 8 : val;
-        return acc + mandaysEquivalent;
-      }, 0);
+      const correctivePeriodMd = Number(
+        reportTickets
+          .filter((t: any) => (t.mandaysCategory || "CORRECTIVE") === "CORRECTIVE")
+          .reduce((acc: number, t: any) => acc + calcMandays(t), 0)
+          .toFixed(2)
+      );
+      const correctivePeriodHours = Number((correctivePeriodMd * 8).toFixed(1));
 
-      const formattedMandaysSpent = Number(totalMandaysSpent.toFixed(2));
-      const totalHoursSpent = Number((totalMandaysSpent * 8).toFixed(1));
+      const preventivePeriodMd = Number(
+        reportTickets
+          .filter((t: any) => t.mandaysCategory === "PREVENTIVE")
+          .reduce((acc: number, t: any) => acc + calcMandays(t), 0)
+          .toFixed(2)
+      );
+      const preventivePeriodHours = Number((preventivePeriodMd * 8).toFixed(1));
 
       const correctiveTotal = activeContract ? Number(activeContract.correctiveMandays || 0) : 0;
-      const correctiveAvailable = Math.max(0, correctiveTotal - formattedMandaysSpent);
+      const correctiveUsedCumulative = activeContract ? Number(activeContract.usedCorrective || 0) : correctivePeriodMd;
+      const correctiveAvailable = Number(Math.max(0, correctiveTotal - correctiveUsedCumulative).toFixed(2));
+
+      const preventiveTotal = activeContract ? Number(activeContract.preventiveMandays || 0) : 0;
+      const preventiveUsedCumulative = activeContract ? Number(activeContract.usedPreventive || 0) : preventivePeriodMd;
+      const preventiveAvailable = Number(Math.max(0, preventiveTotal - preventiveUsedCumulative).toFixed(2));
 
       const doc = new jsPDF("landscape", "mm", "a4");
 
@@ -131,6 +157,7 @@ export function DownloadPdfButton({ contracts: propContracts = [] }: { contracts
 
         const hours = type === "HOURS" ? val : val * 8;
         const md = type === "HOURS" ? Number((val / 8).toFixed(2)) : val;
+        const mdCat = t.mandaysCategory === "PREVENTIVE" ? "Preventive" : "Corrective";
 
         return [
           index + 1,
@@ -143,7 +170,7 @@ export function DownloadPdfButton({ contracts: propContracts = [] }: { contracts
           t.assignedTo?.name || "-",
           t.rootCause || "-",
           t.resolution || "-",
-          `${hours} Jam (~${md} MD)`,
+          `${mdCat}: ${hours} Jam (~${md} MD)`,
           t.resolvedAt ? new Date(t.resolvedAt).toLocaleDateString('id-ID') : "-",
           t.status
         ];
@@ -174,19 +201,24 @@ export function DownloadPdfButton({ contracts: propContracts = [] }: { contracts
       doc.text("MANDAYS QUOTA SUMMARY (1 MD = 8 Hours)", 14, finalY);
 
       const summaryData = [
-        ["Total Terpakai (Periode Ini)", `${totalHoursSpent} Jam (~${formattedMandaysSpent} MD)`],
-        ["Total Kuota Mandays Kontrak", `${correctiveTotal * 8} Jam (${correctiveTotal} MD)`],
-        ["Sisa Kuota Mandays Tersedia", `${Number((correctiveAvailable * 8).toFixed(1))} Jam (~${correctiveAvailable} MD)`]
+        ["Corrective — Terpakai (Periode Ini)", `${correctivePeriodHours} Jam (~${correctivePeriodMd} MD)`],
+        ["Corrective — Akumulasi Terpakai Kontrak", `${Number((correctiveUsedCumulative * 8).toFixed(1))} Jam (~${Number(correctiveUsedCumulative.toFixed(2))} MD)`],
+        ["Corrective — Total Kuota Kontrak", `${correctiveTotal * 8} Jam (${correctiveTotal} MD)`],
+        ["Corrective — Sisa Kuota Tersedia", `${Number((correctiveAvailable * 8).toFixed(1))} Jam (~${correctiveAvailable} MD)`],
+        ["Preventive — Terpakai (Periode Ini)", `${preventivePeriodHours} Jam (~${preventivePeriodMd} MD)`],
+        ["Preventive — Akumulasi Terpakai Kontrak", `${Number((preventiveUsedCumulative * 8).toFixed(1))} Jam (~${Number(preventiveUsedCumulative.toFixed(2))} MD)`],
+        ["Preventive — Total Kuota Kontrak", `${preventiveTotal * 8} Jam (${preventiveTotal} MD)`],
+        ["Preventive — Sisa Kuota Tersedia", `${Number((preventiveAvailable * 8).toFixed(1))} Jam (~${preventiveAvailable} MD)`],
       ];
 
       autoTable(doc, {
         startY: finalY + 4,
-        head: [["Keterangan", "Jumlah"]],
+        head: [["Keterangan Kuota", "Jumlah"]],
         body: summaryData,
         theme: 'grid',
         styles: { fontSize: 8, cellPadding: 2.5 },
         headStyles: { fillColor: [52, 73, 94], textColor: 255 },
-        columnStyles: { 0: { cellWidth: 100 }, 1: { cellWidth: 60, fontStyle: 'bold' } }
+        columnStyles: { 0: { cellWidth: 110 }, 1: { cellWidth: 70, fontStyle: 'bold' } }
       });
 
       // --- BLOK TANDA TANGAN ---

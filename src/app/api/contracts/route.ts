@@ -9,7 +9,20 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const role = session.user.role;
+    if (role === "USER") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    let where: any = {};
+    if (role === "PROJECT_MANAGER") {
+      where = { projectManagerId: session.user.id };
+    } else if (role === "PIC") {
+      where = { pics: { some: { id: session.user.id } } };
+    }
+
     const contracts = await prisma.contract.findMany({
+      where,
       include: {
         customer: true,
         projectManager: { select: { id: true, name: true } },
@@ -27,6 +40,14 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const session = await auth();
+    if (!session) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (session.user.role !== "ADMIN") {
+      return NextResponse.json({ error: "Forbidden: Hanya Administrator yang dapat membuat kontrak." }, { status: 403 });
+    }
+
     const body = await request.json();
 
     const {

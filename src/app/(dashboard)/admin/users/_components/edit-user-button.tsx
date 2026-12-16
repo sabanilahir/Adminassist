@@ -154,6 +154,7 @@ export function EditUserButton({ user }: EditUserButtonProps) {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="ADMIN">Admin</SelectItem>
+                    <SelectItem value="ADMIN_TICKET">Admin Tiket (Helpdesk)</SelectItem>
                     <SelectItem value="PROJECT_MANAGER">Project Manager</SelectItem>
                     <SelectItem value="PIC">PIC</SelectItem>
                     <SelectItem value="USER">User</SelectItem>
