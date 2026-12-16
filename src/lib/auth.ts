@@ -27,6 +27,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
   });
 
   return {
+    trustHost: true,
     session: {
       strategy: "jwt",
       maxAge: maxSessionSeconds,
