@@ -1,5 +1,4 @@
 import NextAuth from "next-auth";
-import { PrismaAdapter } from "@auth/prisma-adapter";
 import Credentials from "next-auth/providers/credentials";
 import MicrosoftEntraID from "next-auth/providers/microsoft-entra-id";
 import { prisma } from "@/lib/prisma";
@@ -28,7 +27,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth(async () => {
   });
 
   return {
-    adapter: PrismaAdapter(prisma),
     session: {
       strategy: "jwt",
       maxAge: maxSessionSeconds,
